@@ -107,8 +107,10 @@ Responsabilidades, dependencias, los cinco riesgos que identificamos y por qué 
   PostgreSQL en memoria. Detalle, riesgos cubiertos y una prueba fallida demostrada: [docs/pruebas.md](docs/pruebas.md).
 - **Integración continua.** El workflow revisa tipos y lint, corre las pruebas, construye la app y prueba la imagen
   Docker. Corre en cada Pull Request y en cada push a `main`, y `main` está protegido: exige 1 aprobación y los dos checks.
-- **Entrega continua.** Al etiquetar una versión (`v0.1.0`), el workflow vuelve a correr CI, publica la imagen en GHCR,
-  crea el Release con el zip de la app y despliega; el entorno `produccion` exige revisores. Ver
+- **Entrega continua.** Al etiquetar una versión (`v0.1.0`), el workflow vuelve a correr CI, publica la imagen en GHCR
+  y crea el Release con el zip de la app. El despliegue solo es automático si existe el secreto `DEPLOY_HOOK_URL`; sin
+  él (como en `v0.1.0`) el job avisa de que se hace a mano. El entorno `produccion` tiene revisores obligatorios, pero
+  esa espera de aprobación está configurada y aún no se ha ejercido. Ver
   [docs/entrega-continua.md](docs/entrega-continua.md).
 - **Dónde está cada cosa.** Este repositorio (`secar103/CampoDirecto`) es el de entrega. Nació como fork de
   [`Walterlozano/CampoDirecto`](https://github.com/Walterlozano/CampoDirecto), donde se desarrolló el producto y se
