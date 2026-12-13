@@ -1,9 +1,13 @@
 # Cómo trabajamos
 
+Este repositorio (`secar103/CampoDirecto`) es el de entrega del proyecto. Nació como fork de
+[`Walterlozano/CampoDirecto`](https://github.com/Walterlozano/CampoDirecto), donde se desarrolló el producto y se
+fusionó el PR 1; las reglas de abajo aplican aquí, donde sí hay CI y protección de `main`.
+
 ## Ramas
 
-- `main` siempre funciona: solo se cambia con un Pull Request aprobado y con CI en verde. Es una regla del equipo; la
-  protección de rama que la exige está activa en el fork, no en el repositorio oficial (sin permisos de administrador).
+- `main` siempre funciona: solo se cambia con un Pull Request aprobado y con CI en verde. La protección de rama lo
+  exige: 1 aprobación y los checks `Tipos, lint, pruebas y build` e `Imagen Docker y prueba de humo`.
 - Una rama por cambio, creada desde `main` actualizado:
 
   | Prefijo | Para |
