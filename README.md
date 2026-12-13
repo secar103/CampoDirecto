@@ -111,7 +111,7 @@ Responsabilidades, dependencias, los cinco riesgos que identificamos y por qué 
 - **Entrega continua.** Al etiquetar una versión (`v0.1.0`), el workflow vuelve a correr CI, publica la imagen en GHCR
   y crea el Release con el zip de la app. El despliegue solo es automático si existe el secreto `DEPLOY_HOOK_URL`; sin
   él (como en `v0.1.0`) el job avisa de que se hace a mano. El entorno `produccion` tiene revisores obligatorios, pero
-  esa espera de aprobación está configurada y aún no se ha ejercido. Ver
+  la espera de aprobación se ejerció con `v0.1.1`: el job de despliegue se detuvo hasta que un revisor lo aprobó ([ejecución](https://github.com/secar103/CampoDirecto/actions/runs/49071939595)). Ver
   [docs/entrega-continua.md](docs/entrega-continua.md).
 - **Dónde está cada cosa.** Este repositorio (`secar103/CampoDirecto`) es el de entrega. Nació como fork de
   [`Walterlozano/CampoDirecto`](https://github.com/Walterlozano/CampoDirecto), donde se desarrolló el producto y se

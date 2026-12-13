@@ -14,7 +14,7 @@ administrador, así que el trabajo de CI/CD continuó aquí. Al 13 de diciembre 
 | Stack completo de `compose` | Verde con los arreglos del PR #4 (antes `api` no arrancaba). Desde el PR #6 lo comprueba el job «Stack completo (compose)» en cada PR y push a `main`: `api` rechaza sin clave y con clave devuelve datos del seed. No es un check obligatorio de la protección. |
 | CD con la etiqueta `v0.1.0` | Verde: CI, imagen en GHCR, [Release](https://github.com/secar103/CampoDirecto/releases/tag/v0.1.0) con `campodirecto-web-v0.1.0.zip` y despliegue (sin webhook: avisa que se hace a mano). |
 | Protección de `main` | Activa: 1 aprobación y los dos checks. Un PR sin revisión queda `BLOCKED`. |
-| Entorno `produccion` | Con revisores obligatorios. Se añadieron después de la ejecución de `v0.1.0`, así que la espera de aprobación aún no se ha ejercido. |
+| Entorno `produccion` | Con revisores obligatorios. Se añadieron después de `v0.1.0`. Con `v0.1.1` el job «Desplegar en producción» quedó en espera y avanzó solo tras la aprobación de un revisor ([ejecución](https://github.com/secar103/CampoDirecto/actions/runs/49071939595)). Esa aprobación la dio quien etiquetó, porque el entorno no impide que el autor de la etiqueta apruebe; para exigir una segunda persona habría que activar «Prevent self-review». |
 
 ## Flujo completo
 
@@ -34,7 +34,7 @@ administrador, así que el trabajo de CI/CD continuó aquí. Al 13 de diciembre 
 | 7. Decidir entregar | **Persona** | Crea la etiqueta: `git tag v0.5.0 && git push origin v0.5.0` | Revisa que `main` esté en verde |
 | 8. CD | **Automático** | `cd.yml`: vuelve a correr CI completo, publica la imagen en GHCR (`:v0.5.0` y `:<sha>`) y crea el Release con `campodirecto-web-v0.5.0.zip` | Si CI falla, no se publica nada |
 | 9. Migraciones | **Persona** | Si la versión trae archivos nuevos en `supabase/migrations`, aplicarlos en el proyecto de producción (SQL Editor, en orden) **antes** de aprobar | Riesgo R3 |
-| 10. Aprobar despliegue | **Persona** | El job `desplegar` solo espera aprobación si `produccion` tiene Required reviewers | Configurado; la espera de aprobación aún no se ha ejercido |
+| 10. Aprobar despliegue | **Persona** | El job `desplegar` solo espera aprobación si `produccion` tiene Required reviewers | Configurado y ejercido con `v0.1.1` |
 | 11. Despliegue | **Automático** | Llama a `DEPLOY_HOOK_URL` con la imagen nueva (o avisa que se haga a mano) | — |
 | 12. Verificación | **Automático** | Espera a que `URL_PRODUCCION/version.json` tenga el nuevo commit y que `/salud` responda | Si no coincide, el job falla |
 

@@ -85,7 +85,7 @@ git push -u origin fix/texto-pedidos
    y Docker se omiten, no se publica el artefacto web y solo queda el reporte JUnit.
 6. **Entrega**: mostrar la ejecución de CD de la etiqueta `v0.1.0` y su Release, y explicar
    [entrega-continua.md](entrega-continua.md). No crear una etiqueta en vivo. El entorno `produccion` tiene revisores,
-   pero la espera de aprobación aún no se ha ejercido.
+   y su espera de aprobación se ejerció con `v0.1.1`: el despliegue se detuvo hasta que un revisor lo aprobó.
 
 ## 5. Docker y observabilidad (3 min)
 
