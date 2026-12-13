@@ -1,139 +1,165 @@
 # CampoDirecto
 
-Del surco a tu mesa, sin intermediarios. Plataforma web que conecta a productores agrícolas del Valle del Cauca
-con familias, restaurantes y tiendas de barrio.
+**Del surco a tu mesa, sin intermediarios.**
 
-**Tecnologías:** TypeScript, Node.js, Vite, React, React Router, TanStack Query, Tailwind CSS, Supabase
-(PostgreSQL con RLS), Vitest y PGlite.
+[![CI](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
 
-## Empezar
+CampoDirecto es una plataforma web donde las familias, los restaurantes y las tiendas de barrio del centro del Valle
+del Cauca compran frutas, verduras y tubérculos **directamente a las fincas que los cultivan**. Saben quién lo produjo,
+lo reciben en su casa el día y la hora que eligen, y pagan al recibir.
 
-Requiere Node.js 22.18 o superior.
+Proyecto incremental de Desarrollo de Software II, Universidad del Valle, sede Tuluá (2026-2).
+
+## El problema
+
+En el campo del Valle, un productor pequeño casi nunca le vende a quien se come lo que cultiva. Le vende a un
+intermediario que fija el precio, y el producto pasa por varias manos antes de llegar a la tienda. El productor gana
+poco y el comprador paga más por algo menos fresco, sin saber de dónde viene.
+
+## Nuestra propuesta
+
+Una tienda en línea donde cada producto tiene nombre y finca:
+
+- **El comprador** ve el catálogo de fincas validadas, revisa si entregamos en su municipio, arma su carrito y elige
+  cuándo recibir. Paga a la finca al recibir, en efectivo o por transferencia.
+- **El productor** publica su finca y su cosecha, y recibe pedidos sin intermediarios.
+- **CampoDirecto** valida que cada finca sea real antes de mostrarla y define las zonas, los horarios y el costo de
+  entrega.
+
+## Quién lo usa
+
+| Persona | Qué necesita | Qué puede hacer hoy |
+|---|---|---|
+| **Visitante** | Saber qué hay y si le llega | Explorar productos y fincas, buscar y filtrar, verificar la cobertura de su municipio, armar un carrito |
+| **Comprador** (familia, restaurante, tienda) | Comprar fresco y saber cuándo llega | Todo lo anterior, más comprar, seguir sus pedidos, cancelarlos a tiempo y guardar direcciones |
+| **Productor** | Vender su cosecha a buen precio | Registrarse con su finca, que queda pendiente de validación |
+| **Administrador** | Mantener la confianza | Validar productores (próxima fase) |
+
+## Cómo funciona una compra
+
+1. **Explora.** Busca «tomate», filtra por categoría o por tipo de cultivo (orgánico, agroecológico, tradicional) y abre
+   la finca para conocer su historia.
+2. **Verifica que le llega.** En «¿Dónde entregamos?» escribe su municipio y ve el costo de envío y los horarios.
+3. **Arma el carrito.** Puede mezclar fincas; el carrito nunca deja pedir más de lo que hay.
+4. **Ingresa o crea su cuenta** de comprador.
+5. **Finaliza la compra.** Elige una de sus direcciones, un día entre mañana y los próximos 7 y un horario, y confirma.
+   Se crea **un pedido por finca**, porque cada finca lleva el suyo.
+6. **Sigue su pedido.** Recibido → En preparación → En camino → Entregado. Mientras esté en Recibido lo puede cancelar,
+   y el producto vuelve a estar disponible.
+
+| Finalizar compra | Mis pedidos |
+|---|---|
+| ![Pantalla de finalizar compra con dirección, día, horario y resumen por finca](docs/evidencias/finalizar-compra.png) | ![Mis pedidos: tres pedidos de tres fincas con su seguimiento](docs/evidencias/mis-pedidos.png) |
+
+## Reglas que cumple
+
+Lo que tiene que ver con dinero e inventario lo valida la base de datos, no el navegador: aunque alguien manipule la
+página, estas reglas se cumplen.
+
+| | Regla | Ejemplo |
+|---|---|---|
+| RN1 | Se entrega de **mañana a 7 días** (hora de Colombia) | Hoy 11 dic.: el 12 sí, el 18 sí, el 19 no |
+| RN2 | **No se vende más de lo que hay**, ni dos veces la misma unidad | Quedan 80 kg y piden 999: «Solo quedan 80 kg de Cebolla larga. Ajusta la cantidad.» |
+| RN3 | Solo se **cancela** antes de que la finca empiece a prepararlo | En preparación: «Este pedido ya no se puede cancelar…» |
+| RN4 | **Un pedido por finca**, cada uno con su envío y con los precios del servidor | Tomate de La Esperanza + cilantro de El Mirador = 2 pedidos |
+| RN5 | Solo **compradores** compran, a **sus** direcciones con cobertura y en horarios de la zona | Un productor que intenta comprar: «Solo las cuentas de comprador pueden hacer pedidos.» |
+| RN6 | El público solo ve **fincas validadas** | Una finca nueva solo la ve su dueño |
+| RN7 | Un pedido **rechazado** siempre lleva el motivo | — |
+
+Cada regla, con casos válidos, de rechazo y límite y la prueba que la cubre:
+[docs/reglas-de-negocio.md](docs/reglas-de-negocio.md).
+
+## Cómo está construido
+
+```
+Navegador: React + TypeScript                                Supabase
+  páginas y componentes ─► dominio (reglas puras)            Auth ── cuentas y sesión
+                           datos (Supabase o ejemplo) ─────► PostgREST ── API sobre la base de datos
+                           estado (sesión, carrito)          PostgreSQL ── tablas con RLS y las funciones
+                           observabilidad (registros)          crear_pedidos / cancelar_pedido
+```
+
+- **Frontend:** React 19, React Router, TanStack Query y Tailwind CSS, compilado con Vite.
+- **Datos:** Supabase (PostgreSQL con seguridad por filas). Supabase es la única API externa: aporta las cuentas y la
+  base de datos sin que tengamos que mantener un servidor. Si no responde, la app lo dice en ~1,3 s con un botón para
+  reintentar, y el problema queda registrado.
+- **Modo de ejemplo:** sin configurar Supabase, la app funciona con fincas, productos y cuentas de ejemplo y las mismas
+  reglas. Sirve para desarrollar, probar y hacer demostraciones.
+
+**Principales decisiones del equipo**
+
+1. **Las reglas de dinero e inventario viven en la base de datos.** Crear y cancelar pedidos son funciones SQL que
+   corren en una sola transacción y bloquean los productos. Así evitamos el riesgo que priorizamos: vender lo que no
+   hay o a un precio equivocado. El costo es que esa lógica queda en SQL, que es menos familiar para el equipo.
+2. **Un pedido por finca**, porque cada productor entrega lo suyo.
+3. **Pago contra entrega**: no guardamos datos de pago.
+4. **El productor entrega**; el conductor es un texto opcional.
+5. **Rechazado** (con motivo) y **Cancelado** (solo antes de prepararse) devuelven el inventario.
+6. **Un productor no compra** con su misma cuenta.
+7. **La cobertura es de la plataforma**, no de cada finca.
+
+Responsabilidades, dependencias, los cinco riesgos que identificamos y por qué priorizamos uno:
+[docs/arquitectura.md](docs/arquitectura.md).
+
+## Cómo cuidamos la calidad
+
+- **137 pruebas automáticas.** Las de base de datos corren nuestras migraciones reales y las reglas de seguridad sobre
+  PostgreSQL en memoria. Detalle, riesgos cubiertos y una prueba fallida demostrada: [docs/pruebas.md](docs/pruebas.md).
+- **Integración continua.** El workflow revisa tipos y lint, corre las pruebas, construye la app y prueba la imagen
+  Docker. Estos checks pasaron en el fork `secar103/CampoDirecto`; en el repositorio oficial Actions no está habilitado,
+  así que no se ejecutan ni bloquean allí los merges.
+- **Entrega continua.** El workflow define cómo publicar una imagen y un Release al etiquetar una versión (`v0.5.0`).
+  En el fork `secar103/CampoDirecto` se ejecutó con la etiqueta `v0.1.0` (CI, imagen en GHCR, Release y despliegue en
+  verde) y el entorno `produccion` tiene revisores obligatorios. En el repositorio oficial esos controles no están
+  habilitados por falta de permisos de administrador. Ver
+  [docs/entrega-continua.md](docs/entrega-continua.md).
+- **Estado del servicio.** La página `/estado` muestra si los datos responden, qué versión corre y los últimos eventos,
+  sin datos personales. El contenedor expone `/salud` y `/version.json`. Escenario de fallo investigado:
+  [docs/observabilidad.md](docs/observabilidad.md).
+
+## Probarlo
+
+Con Node.js 22.18 o superior:
 
 ```bash
 npm install
-npm run dev
+npm run dev      # http://localhost:5173 con datos de ejemplo
+npm test         # las 137 pruebas
 ```
 
-Sin configurar nada, la app usa datos y cuentas de ejemplo (en *Ingresar* hay un acceso rápido por rol). Las cuentas de
-ejemplo viven en memoria y se borran al recargar.
+En *Ingresar* hay un acceso rápido con cuentas de ejemplo (comprador, productor y administrador).
 
-## Conectar Supabase
-
-1. Creen un proyecto en Supabase.
-2. En **SQL Editor**, ejecuten en este orden `20261123000000_catalogo.sql` y `20261123010000_cuentas.sql` (en
-   `supabase/migrations`) y después `supabase/seed.sql`.
-3. En **Authentication > URL Configuration**, pongan `http://localhost:5173` como Site URL y agreguen
-   `http://localhost:5173/cuenta` y `http://localhost:5173/restablecer` como Redirect URLs.
-4. Creen `.env.local` con `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` (la clave **publicable**). Al final de
-   `.env.example` están las dos líneas de ejemplo.
-5. Reinicien `npm run dev`.
-
-El registro solo crea compradores y productores. Para nombrar un administrador, regístrenlo como comprador y en SQL
-Editor ejecuten:
-
-```sql
-update public.perfiles set rol = 'administrador'
-where id = (select id from auth.users where email = 'correo-de-la-persona');
-```
-
-La clave secreta (`service_role`) nunca va en el proyecto: todo lo que empieza por `VITE_` queda visible en el
-navegador.
-
-## Docker
-
-Levanta la app completa en este equipo, con un Supabase propio en contenedores (no hace falta una cuenta en
-supabase.com). Requiere Docker Desktop (o Docker Engine) con Compose v2.
-
-```bash
-npm run docker:env        # una sola vez: crea .env con contraseñas y claves aleatorias
-docker compose up -d --build
-```
-
-| Dirección | Qué es |
-|---|---|
-| http://localhost:8080 | La app |
-| http://localhost:8000 | API (Auth en `/auth/v1`, REST en `/rest/v1`) |
-| http://localhost:8025 | Correos de confirmación y de restablecer contraseña (Mailpit) |
-| `localhost:54322` | PostgreSQL, usuario `postgres`, contraseña `POSTGRES_PASSWORD` de `.env` |
-
-Servicios (`compose.yaml`):
-
-| Servicio | Imagen | Papel |
-|---|---|---|
-| `frontend` | `Dockerfile` (Node → nginx sin root) | Sirve `dist`; la URL y la clave anon se incrustan al construir |
-| `api` | nginx | Puerta de entrada: exige `apikey`, aplica CORS para `SITE_URL` y enruta a `auth` y `rest` |
-| `auth` | `supabase/gotrue` | Registro, ingreso y correos |
-| `rest` | `postgrest/postgrest` | Las consultas de la app, con RLS |
-| `db` | `supabase/postgres` | PostgreSQL con los roles y el esquema `auth` de Supabase; datos en el volumen `db-data` |
-| `migraciones` | `supabase/postgres` | Aplica `supabase/migrations` y `seed.sql` en cada arranque; solo lo que falta |
-| `correo` | `axllent/mailpit` | Recibe los correos de Auth |
-
-Orden de arranque: `db` → `auth` y `rest` → `migraciones` → `api` → `frontend`. Si una migración falla, se revierte
-entera, `api` no arranca y el error queda en `docker compose logs migraciones`.
-
-| Comando | Qué hace |
-|---|---|
-| `docker compose up -d --build` | Construye y arranca todo en segundo plano |
-| `docker compose ps` | Estado y salud de cada servicio |
-| `docker compose logs -f api auth` | Registros en vivo (sin nombres: todos) |
-| `docker compose stop` / `start` | Detiene / reanuda sin borrar contenedores |
-| `docker compose down` | Detiene y borra contenedores y redes; **los datos se conservan** |
-| `docker compose down -v` | Lo anterior y además **borra la base de datos** |
-| `docker compose build --no-cache frontend` | Reconstruye el frontend desde cero |
-| `docker compose up -d --build frontend` | Reconstruye solo el frontend (tras cambiar `src` o la URL/clave) |
-| `docker compose run --rm migraciones` | Aplica migraciones nuevas sin reiniciar nada |
-| `docker compose exec db psql -U postgres` | Consola SQL |
-| `docker build --target pruebas .` | Lint y pruebas dentro de Docker (para CI) |
-
-Notas:
-
-- `.env` tiene los secretos y no se sube (está en `.gitignore` y `.dockerignore`). `SERVICE_ROLE_KEY` salta RLS: nunca
-  va al frontend.
-- La contraseña de PostgreSQL se fija al crear el volumen. Si generan un `.env` nuevo, borren antes la base con
-  `docker compose down -v`.
-- Para nombrar un administrador usen el `update` de la sección anterior en `docker compose exec db psql -U postgres`.
-- Por defecto los puertos solo escuchan en `127.0.0.1`. Para abrir la app a otro equipo, cambien `BIND_ADDRESS`,
-  `SUPABASE_PUBLIC_URL`, `SITE_URL` y `ADDITIONAL_REDIRECT_URLS` en `.env` y reconstruyan el frontend.
-- El volumen de datos es de desarrollo. En producción pongan HTTPS delante de `frontend` y `api`, y un SMTP real en
-  `SMTP_*`.
-
-## Comandos
-
-| Comando | Qué hace |
-|---|---|
-| `npm run dev` | Servidor de desarrollo |
-| `npm run build` | Revisa tipos y genera `dist` |
-| `npm test` | Pruebas de dominio, contraste y base de datos |
-| `npm run lint` | Revisión de código |
-| `npm run seed:generar` | Regenera `supabase/seed.sql` desde `src/datos/ejemplo.ts` |
-| `npm run docker:env` | Crea `.env` para Docker con secretos aleatorios (no sobrescribe uno existente) |
-
-## Estructura
-
-- `src/dominio`: reglas sin interfaz (filtros, cobertura, carrito y menú por rol).
-- `src/datos`: acceso a datos y cuentas (Supabase o ejemplo).
-- `src/estado`: sesión, carrito y municipio de entrega.
-- `src/componentes` y `src/paginas`: interfaz.
-- `supabase`: esquema, políticas RLS y datos iniciales.
-- `docker`: configuración de nginx (frontend y API) y scripts de la base de datos para Docker.
+Para usar datos reales en Supabase o levantar todo con Docker: **[docs/instalacion.md](docs/instalacion.md)**.
 
 ## Avance
 
-| Fase | Elementos | Estado |
+| Fase | Qué incluye | Estado |
 |---|---|---|
-| 1. Base | Sistema visual, menú por rol | Lista |
-| 2. Explorar | 1, 2, 3, 4 y 6 | Lista |
-| 3. Cuentas | 7 | Lista |
-| 4. Comprar | 8 y 9 | Lista: pedido por finca, pago contra entrega y "Mis pedidos" |
-| 5. Vender y seguir | 10, 12 y 13 | Pendiente |
-| 6. Completar | 5, 11 y 14 | Pendiente |
+| 1. Base | Sistema visual, menú por rol, accesibilidad | ✅ Lista |
+| 2. Explorar | Catálogo, búsqueda y filtros, fincas, cobertura | ✅ Lista |
+| 3. Cuentas | Registro, ingreso, perfil, direcciones | ✅ Lista |
+| 4. Comprar | Carrito, finalizar compra, mis pedidos | ✅ Lista |
+| 5. Vender y seguir | Panel del productor: preparar, enviar, entregar o rechazar pedidos | Pendiente |
+| 6. Completar | Validación de productores, reporte de problemas | Pendiente |
 
-## Decisiones del equipo
+## Equipo
 
-1. El productor entrega; el conductor es un texto opcional.
-2. El productor marca "Entregado" y el comprador puede reportar un problema.
-3. Se agregan los estados Rechazado (con motivo) y Cancelado (solo antes de prepararse); ambos devuelven el inventario.
-4. Un productor no compra con su misma cuenta en el MVP.
-5. Un carrito con varias fincas genera un pedido por finca.
-6. La cobertura es de toda la plataforma, no de cada finca.
+| Integrante | GitHub |
+|---|---|
+| Walter Lozano Pelaez | [@Walterlozano](https://github.com/Walterlozano) |
+| Juan Fernando Jimenez Garcia | [@Nandojg24](https://github.com/Nandojg24) |
+| Sebastian Cardona Murillo | [@secar103](https://github.com/secar103) |
+
+Cómo trabajamos (ramas, commits y revisión de Pull Requests): [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Documentación
+
+| | |
+|---|---|
+| [Instalación y ejecución](docs/instalacion.md) | Modo de ejemplo, Supabase, Docker, configuración y comandos |
+| [Reglas de negocio](docs/reglas-de-negocio.md) | Cada regla con casos válidos, de rechazo y límite |
+| [Arquitectura](docs/arquitectura.md) | Responsabilidades, dependencias, riesgos y decisiones |
+| [Pruebas](docs/pruebas.md) | Qué cubre cada grupo y cómo se ve un fallo |
+| [Observabilidad](docs/observabilidad.md) | Estado del servicio, registros y un escenario de fallo |
+| [Entrega continua](docs/entrega-continua.md) | Del cambio a la versión entregada |
+| [Sustentación](docs/sustentacion.md) | Guion de la demostración |
