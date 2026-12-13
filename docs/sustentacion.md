@@ -2,26 +2,24 @@
 
 Duración sugerida: unos 20 minutos. Ensayar una vez completa antes del día.
 
-**Equipo y responsables de la presentación** (asignar entre el equipo antes de exponer):
+**Equipo y responsables de la presentación.** Cada integrante explica solo lo que desarrolló o revisó:
 
 | Parte | Quién presenta |
 |---|---|
-| 1. Producto y recorrido | |
-| 2. Reglas y pruebas | |
-| 3. Arquitectura y riesgos | |
-| 4. Del cambio a la entrega (Git, CI, artefacto, CD) | |
-| 5. Docker y observabilidad | |
+| 1. Producto y recorrido | Walter Lozano (creó el producto) |
+| 2. Reglas y pruebas | Walter Lozano |
+| 3. Arquitectura y riesgos | Walter Lozano |
+| 4. Del cambio a la entrega (Git, CI, artefacto, CD) | Sebastián Cardona: CI/CD, artefactos, CD y fallo de la demo. Juan Fernando Jiménez: el PR de observabilidad y su revisión |
+| 5. Docker y observabilidad | Sebastián Cardona: Docker y los arreglos del stack. Juan Fernando Jiménez: `/estado`, `/salud` y el escenario de API caída |
 
 ## Antes de empezar (preparación)
 
 - [ ] `npm ci` hecho; `npm test` en verde (137 pruebas).
 - [ ] App abierta con `npm run dev` en modo ejemplo (sin `.env.local`) o conectada a Supabase.
-- [ ] Tener presente que el PR #2 oficial sigue abierto y sin checks. La evidencia de CI está en el PR #1 del fork
-      `secar103/CampoDirecto`; el PR de demostración fallida también está en el fork.
-- [ ] No afirmar que la protección de `main` ni los revisores obligatorios de `produccion` están activos en el
-      repositorio oficial: no se pudieron configurar por falta de permisos de administrador.
-- [ ] Pestañas abiertas: la app, la ejecución exitosa de CI y la ejecución fallida en el fork, además del PR oficial.
-      Releases y Packages solo si ya hubo una entrega real.
+- [ ] Este repositorio es el de entrega (fork de `Walterlozano/CampoDirecto`, donde se fusionó el PR 1 de
+      observabilidad). Explicar por qué: en el original no se pudo habilitar Actions sin permisos de administrador.
+- [ ] Pestañas abiertas: la app, la ejecución exitosa de CI, la ejecución fallida de la demo, el Release `v0.1.0` y el
+      PR 1 original con su revisión.
 - [ ] Si Docker funciona en el equipo, `docker compose up -d --build` ya levantado (la primera vez tarda).
 
 ## 1. Producto y recorrido principal (5 min)
@@ -77,17 +75,17 @@ git push -u origin fix/texto-pedidos
 ```
 
 1. Abrir el PR: se llena la plantilla (problema, cambios, cómo comprobar, qué revisar).
-2. **CI en el fork**: mostrar los checks «Tipos, lint, pruebas y build» e «Imagen Docker y prueba de humo». Aclarar
-   que el repositorio oficial no tiene Actions habilitado y que esos checks no bloquean allí los merges.
-3. **Revisión humana**: mostrar el comentario técnico de revisión publicado en el PR #1 del fork; no presentarlo como
-   una aprobación.
+2. **CI**: mostrar los checks «Tipos, lint, pruebas y build» e «Imagen Docker y prueba de humo», y que la protección de
+   `main` impide fusionar sin ellos y sin una aprobación.
+3. **Revisión humana**: mostrar la observación técnica de la revisión del PR 1 original (el ciclo en `describirError`) y cómo se
+   resolvió.
 4. **Artefactos**: abrir `campodirecto-web-<sha>` y `version.json`. En eventos `pull_request`, `github.sha` identifica
    el merge temporal probado, que puede diferir del SHA de la rama.
 5. **Falla demostrada**: mostrar la ejecución en rojo de `demo/prueba-fallida`: fallan las pruebas, los jobs de build
    y Docker se omiten, no se publica el artefacto web y solo queda el reporte JUnit.
-6. **Entrega**: mostrar en el fork la ejecución de CD de la etiqueta `v0.1.0` y su Release, y explicar
-   [entrega-continua.md](entrega-continua.md). No crear una etiqueta en vivo. El entorno `produccion` tiene revisores en
-   el fork, pero la espera de aprobación aún no se ha ejercido y en el repositorio oficial no está configurado.
+6. **Entrega**: mostrar la ejecución de CD de la etiqueta `v0.1.0` y su Release, y explicar
+   [entrega-continua.md](entrega-continua.md). No crear una etiqueta en vivo. El entorno `produccion` tiene revisores,
+   pero la espera de aprobación aún no se ha ejercido.
 
 ## 5. Docker y observabilidad (3 min)
 

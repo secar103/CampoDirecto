@@ -106,13 +106,14 @@ Responsabilidades, dependencias, los cinco riesgos que identificamos y por qué 
 - **137 pruebas automáticas.** Las de base de datos corren nuestras migraciones reales y las reglas de seguridad sobre
   PostgreSQL en memoria. Detalle, riesgos cubiertos y una prueba fallida demostrada: [docs/pruebas.md](docs/pruebas.md).
 - **Integración continua.** El workflow revisa tipos y lint, corre las pruebas, construye la app y prueba la imagen
-  Docker. Estos checks pasaron en el fork `secar103/CampoDirecto`; en el repositorio oficial Actions no está habilitado,
-  así que no se ejecutan ni bloquean allí los merges.
-- **Entrega continua.** El workflow define cómo publicar una imagen y un Release al etiquetar una versión (`v0.5.0`).
-  En el fork `secar103/CampoDirecto` se ejecutó con la etiqueta `v0.1.0` (CI, imagen en GHCR, Release y despliegue en
-  verde) y el entorno `produccion` tiene revisores obligatorios. En el repositorio oficial esos controles no están
-  habilitados por falta de permisos de administrador. Ver
+  Docker. Corre en cada Pull Request y en cada push a `main`, y `main` está protegido: exige 1 aprobación y los dos checks.
+- **Entrega continua.** Al etiquetar una versión (`v0.1.0`), el workflow vuelve a correr CI, publica la imagen en GHCR,
+  crea el Release con el zip de la app y despliega; el entorno `produccion` exige revisores. Ver
   [docs/entrega-continua.md](docs/entrega-continua.md).
+- **Dónde está cada cosa.** Este repositorio (`secar103/CampoDirecto`) es el de entrega. Nació como fork de
+  [`Walterlozano/CampoDirecto`](https://github.com/Walterlozano/CampoDirecto), donde se desarrolló el producto y se
+  fusionó el [PR 1 de observabilidad](https://github.com/Walterlozano/CampoDirecto/pull/1); allí no pudimos habilitar
+  Actions por falta de permisos de administrador, así que el resto del trabajo continuó aquí.
 - **Estado del servicio.** La página `/estado` muestra si los datos responden, qué versión corre y los últimos eventos,
   sin datos personales. El contenedor expone `/salud` y `/version.json`. Escenario de fallo investigado:
   [docs/observabilidad.md](docs/observabilidad.md).

@@ -1,7 +1,6 @@
 # PR 2 · CI/CD con GitHub Actions
 
-**Rama:** `ci/github-actions` → `main` en el fork `secar103/CampoDirecto` ([PR #1](https://github.com/secar103/CampoDirecto/pull/1)).
-El PR #2 equivalente del repositorio oficial sigue abierto y no tiene checks.
+**Rama:** `ci/github-actions` → `main` ([PR #1](https://github.com/secar103/CampoDirecto/pull/1)).
 
 ## Problema
 
@@ -40,8 +39,7 @@ artefacto que dijera de qué commit salió ni un camino definido para entregar u
 
 - El cambio de nginx `3e458c1` quita `$uri/` de `try_files`: `/productos` coincidía con el directorio de fotos y nginx
   respondía 403. El smoke test pasa después de la corrección.
-- `ci.yml` y `cd.yml` se probaron en GitHub (en el fork): `cd.yml` con la etiqueta `v0.1.0` publicó imagen y Release.
+- `ci.yml` y `cd.yml` se probaron en GitHub : `cd.yml` con la etiqueta `v0.1.0` publicó imagen y Release.
 - Las versiones de las acciones (`checkout@v5`, `setup-node@v5`, `upload-artifact@v4`, `docker/*`).
-- El repositorio oficial no tiene Actions habilitado y el equipo no tiene acceso de administrador. La protección de
-  `main` y el entorno `produccion` con revisores obligatorios no están configurados allí. Ver
+- La protección de `main` y el entorno `produccion` con revisores se configuraron después de fusionar este PR. Ver
   [docs/entrega-continua.md](../entrega-continua.md).
