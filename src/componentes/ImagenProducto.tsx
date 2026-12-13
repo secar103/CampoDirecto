@@ -17,8 +17,11 @@ export function ImagenProducto({
   className?: string;
   alt?: string;
 }) {
+  // Las fotos van sobre blanco, igual que su estudio; el degradado de la categoría es solo para los dibujos.
+  // Así una foto con transparencia (PNG sin fondo) se ve igual que las demás.
+  const fondo = producto.imagenUrl ? 'bg-fondo' : `bg-linear-to-b ${FONDO[producto.categoria]}`;
   return (
-    <div className={`overflow-hidden bg-linear-to-b ${FONDO[producto.categoria]} ${className}`}>
+    <div className={`overflow-hidden ${fondo} ${className}`}>
       {producto.imagenUrl ? (
         <img
           src={producto.imagenUrl}
