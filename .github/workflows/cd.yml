@@ -1,0 +1,123 @@
+# Entrega continua. Se dispara al publicar una etiqueta de versión (v1.2.3), que es una decisión humana.
+#
+#   etiqueta vX.Y.Z ──> CI completo ──> imagen en GHCR ──> Release con dist ──> [aprobación] ──> despliegue ──> verificación
+#        (humano)       (automático)     (automático)        (automático)          (humano)       (automático)    (automático)
+#
+# Detalle, responsables y vuelta atrás: docs/entrega-continua.md
+name: CD
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cd
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    name: Controles de calidad
+    uses: ./.github/workflows/ci.yml
+
+  imagen:
+    name: Publicar imagen en GHCR
+    needs: ci
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      imagen: ${{ steps.nombre.outputs.imagen }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Nombre de la imagen (GHCR exige minúsculas)
+        id: nombre
+        run: echo "imagen=ghcr.io/${GITHUB_REPOSITORY,,}/frontend" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Ingresar a GHCR con el token del workflow
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Construir y publicar (etiquetas vX.Y.Z y sha)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: produccion
+          push: true
+          tags: |
+            ${{ steps.nombre.outputs.imagen }}:${{ github.ref_name }}
+            ${{ steps.nombre.outputs.imagen }}:${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ github.ref_name }}
+          # Valores públicos de producción (Settings > Secrets and variables > Actions > Variables).
+          # Sin ellos la imagen usa los datos de ejemplo. La clave service_role nunca va aquí.
+          build-args: |
+            VITE_VERSION=${{ github.ref_name }}+${{ github.sha }}
+            VITE_SUPABASE_URL=${{ vars.SUPABASE_URL }}
+            VITE_SUPABASE_PUBLISHABLE_KEY=${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          cache-from: type=gha
+
+  release:
+    name: Crear el Release con el artefacto web
+    needs: imagen
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Descargar el dist que generó CI en esta misma ejecución
+        uses: actions/download-artifact@v4
+        with:
+          name: campodirecto-web-${{ github.sha }}
+          path: dist
+
+      - name: Empaquetar
+        run: (cd dist && zip -qr "../campodirecto-web-${{ github.ref_name }}.zip" .)
+
+      - name: Publicar el Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" "campodirecto-web-${{ github.ref_name }}.zip" \
+            --repo "${{ github.repository }}" --verify-tag --generate-notes \
+            --notes "Imagen: \`${{ needs.imagen.outputs.imagen }}:${{ github.ref_name }}\` · commit ${{ github.sha }}"
+
+  desplegar:
+    name: Desplegar en producción
+    needs: [imagen, release]
+    runs-on: ubuntu-24.04
+    # El entorno "produccion" se configura con revisores obligatorios: el workflow espera aquí a que una persona apruebe.
+    environment:
+      name: produccion
+      url: ${{ vars.URL_PRODUCCION }}
+    steps:
+      - name: Pedir el despliegue al servidor
+        env:
+          DEPLOY_HOOK: ${{ secrets.DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$DEPLOY_HOOK" ]; then
+            echo "::warning::No hay DEPLOY_HOOK_URL: el despliegue se hace a mano con la imagen ${{ needs.imagen.outputs.imagen }}:${{ github.ref_name }} (docs/entrega-continua.md)."
+            exit 0
+          fi
+          curl -fsS -X POST "$DEPLOY_HOOK" --data-urlencode "imagen=${{ needs.imagen.outputs.imagen }}:${{ github.ref_name }}"
+
+      - name: Verificar el despliegue (/salud y versión)
+        if: ${{ vars.URL_PRODUCCION != '' }}
+        run: |
+          for i in $(seq 1 30); do
+            curl -fsS "${{ vars.URL_PRODUCCION }}/version.json" | grep -q "${{ github.sha }}" && break
+            sleep 10
+          done
+          curl -fsS "${{ vars.URL_PRODUCCION }}/salud" | grep -q '"estado":"ok"'
+          curl -fsS "${{ vars.URL_PRODUCCION }}/version.json" | grep -q "${{ github.sha }}"

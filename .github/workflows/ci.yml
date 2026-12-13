@@ -1,0 +1,134 @@
+# Integración continua: cada push a main y cada Pull Request se revisa, se prueba y se empaqueta.
+# Si cualquier paso falla, el workflow queda en rojo y (con la protección de rama activada) el PR no se puede fusionar.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  # La entrega (cd.yml) reutiliza este mismo workflow: lo que se entrega pasó por los mismos controles.
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  NODE_VERSION: '24'
+
+jobs:
+  calidad:
+    name: Tipos, lint, pruebas y build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v5
+
+      - name: Preparar Node.js con caché de npm
+        uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Instalar dependencias exactas (package-lock.json)
+        run: npm ci --no-audit --no-fund
+
+      - name: Revisar tipos
+        run: npm run typecheck
+
+      - name: Revisar código (oxlint)
+        run: npm run lint
+
+      - name: Pruebas (dominio, base de datos con PGlite, integración, Docker, observabilidad)
+        run: npm test -- --reporter=default --reporter=github-actions --reporter=junit --outputFile.junit=reportes/pruebas.xml
+
+      - name: Construir
+        run: npm run build
+        env:
+          # Queda en /version.json y en la página /estado: identifica qué commit está corriendo.
+          VITE_VERSION: ${{ github.sha }}
+
+      - name: Comprobar que el build trae la versión
+        run: grep -q "${{ github.sha }}" dist/version.json
+
+      - name: Publicar el artefacto web (dist) con la versión del código
+        uses: actions/upload-artifact@v4
+        with:
+          name: campodirecto-web-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publicar el reporte de pruebas (también si fallan)
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: reporte-pruebas-${{ github.sha }}
+          path: reportes/pruebas.xml
+          if-no-files-found: warn
+          retention-days: 30
+
+  docker:
+    name: Imagen Docker y prueba de humo
+    needs: calidad
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v5
+
+      - name: Preparar Node.js (para generar el .env de prueba)
+        uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Preparar Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Validar compose.yaml con secretos de prueba (aleatorios, se borran al terminar)
+        run: |
+          node scripts/generar-env-docker.ts
+          docker compose config --quiet
+          rm .env
+
+      - name: Construir la imagen del frontend
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: produccion
+          load: true
+          tags: campodirecto/frontend:${{ github.sha }}
+          build-args: |
+            VITE_VERSION=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Prueba de humo (arranca el contenedor y revisa /salud, /version.json y la app)
+        run: |
+          docker run -d --name humo -p 8080:8080 --read-only --tmpfs /tmp --tmpfs /var/cache/nginx \
+            campodirecto/frontend:${{ github.sha }}
+          for i in $(seq 1 20); do curl -fsS http://localhost:8080/salud && break; sleep 1; done
+          curl -fsS http://localhost:8080/salud | grep -q '"estado":"ok"'
+          curl -fsS http://localhost:8080/version.json | grep -q "${{ github.sha }}"
+          curl -fsS http://localhost:8080/productos | grep -q '<div id="root">'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/assets/no-existe.js)" = 404
+
+      - name: Registros del contenedor si algo falló
+        if: ${{ failure() }}
+        run: docker logs humo || true
+
+      - name: Guardar la imagen como artefacto
+        run: docker save campodirecto/frontend:${{ github.sha }} | gzip > campodirecto-frontend-${{ github.sha }}.tar.gz
+
+      - name: Publicar la imagen
+        uses: actions/upload-artifact@v4
+        with:
+          name: campodirecto-imagen-${{ github.sha }}
+          path: campodirecto-frontend-${{ github.sha }}.tar.gz
+          if-no-files-found: error
+          retention-days: 7
