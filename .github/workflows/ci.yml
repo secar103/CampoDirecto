@@ -132,3 +132,45 @@ jobs:
           path: campodirecto-frontend-${{ github.sha }}.tar.gz
           if-no-files-found: error
           retention-days: 7
+
+  stack:
+    name: Stack completo (compose)
+    needs: calidad
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v5
+
+      - name: Preparar Node.js (para generar el .env de prueba)
+        uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Generar .env con secretos aleatorios (se borran al terminar)
+        run: node scripts/generar-env-docker.ts
+
+      - name: Levantar todo y esperar a que esté sano
+        run: docker compose up -d --build --wait --wait-timeout 600
+
+      - name: Comprobaciones del stack (frontend, API con y sin clave, datos del seed, auth)
+        run: |
+          set -e
+          ANON=$(grep '^ANON_KEY=' .env | cut -d= -f2-)
+          curl -fsS http://127.0.0.1:8080/salud | grep -q '"estado":"ok"'
+          curl -fsS http://127.0.0.1:8080/productos | grep -q '<div id="root">'
+          code=$(curl -s -o /dev/null -w '%{http_code}' 'http://127.0.0.1:8000/rest/v1/productos?select=id&limit=1')
+          test "$code" = 401
+          curl -fsS 'http://127.0.0.1:8000/rest/v1/productos?select=id&limit=3' -H "apikey: $ANON" > productos.json
+          test "$(python3 -c 'import json;print(len(json.load(open("productos.json"))))')" -ge 1
+          curl -fsS http://127.0.0.1:8000/auth/v1/health -H "apikey: $ANON" > /dev/null
+
+      - name: Estado y registros si algo falló
+        if: ${{ failure() }}
+        run: |
+          docker compose ps
+          docker compose logs --no-color --tail=80
+
+      - name: Apagar y borrar los datos de la prueba
+        if: ${{ always() }}
+        run: docker compose down -v
