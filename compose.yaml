@@ -58,7 +58,7 @@ services:
     tmpfs:
       - /tmp
       - /var/cache/nginx
-      - /etc/nginx/conf.d # aquí escribe nginx la configuración generada desde la plantilla
+      - /etc/nginx/conf.d:uid=101,gid=101,mode=0755 # aquí escribe nginx (usuario 101) la configuración generada desde la plantilla
     cap_drop:
       - ALL
     environment:

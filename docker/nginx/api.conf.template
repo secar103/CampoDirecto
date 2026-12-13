@@ -5,6 +5,10 @@
 #   /auth/v1/*  -> auth:9999  (GoTrue)
 #   /rest/v1/*  -> rest:3000  (PostgREST)
 
+# Las claves (JWT) son más largas que el tamaño de bucket por defecto de nginx (32, 64 o 128 según la CPU del equipo);
+# sin esto, nginx no arranca con "could not build map_hash" en algunas máquinas.
+map_hash_bucket_size 512;
+
 # Qué clave trae la petición. Sin una clave válida no se entra (como key-auth en Kong).
 map $http_apikey $rol_apikey {
     default                 "";
