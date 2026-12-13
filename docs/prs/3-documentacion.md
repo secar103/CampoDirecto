@@ -36,5 +36,6 @@ riesgos ni el proceso de CI/CD. Tampoco había reglas de trabajo en equipo ni un
 
 - Que lo escrito coincida con lo que el equipo decidió (riesgos, prioridad, decisiones).
 - Los nombres reales confirmados están en la tabla de equipo del README. Los roles de presentación en
-  `docs/sustentacion.md` quedan por asignar; no se atribuyen responsabilidades sin confirmación.
+  `docs/sustentacion.md` ya están asignados según lo que cada persona desarrolló o revisó (decisión del equipo,
+  13 de diciembre de 2026).
 - El README y `docs/pruebas.md` registran las 137 pruebas. La documentación de CI/CD refleja lo verificado en este repositorio.
