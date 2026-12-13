@@ -75,7 +75,7 @@ export const DIAS_DE_ENTREGA = 7;
 export const totalPedido = (p: Pick<Pedido, 'subtotal' | 'costoEnvio'>) => p.subtotal + p.costoEnvio;
 export const enCurso = (estado: EstadoPedido) => estado === 'recibido' || estado === 'preparando' || estado === 'en_camino';
 /** Decisión 3 del equipo: solo antes de que la finca empiece a prepararlo. */
-export const puedeCancelar = (estado: EstadoPedido) => estado === 'recibido';
+export const puedeCancelar = (estado: EstadoPedido) => estado === 'recibido' || estado === 'preparando';
 
 export type MarcaPaso = 'hecho' | 'actual' | 'pendiente';
 
