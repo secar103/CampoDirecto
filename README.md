@@ -106,7 +106,8 @@ Responsabilidades, dependencias, los cinco riesgos que identificamos y por qué 
 - **137 pruebas automáticas.** Las de base de datos corren nuestras migraciones reales y las reglas de seguridad sobre
   PostgreSQL en memoria. Detalle, riesgos cubiertos y una prueba fallida demostrada: [docs/pruebas.md](docs/pruebas.md).
 - **Integración continua.** El workflow revisa tipos y lint, corre las pruebas, construye la app y prueba la imagen
-  Docker. Corre en cada Pull Request y en cada push a `main`, y `main` está protegido: exige 1 aprobación y los dos checks.
+  Docker, y un tercer job levanta el stack completo de `compose` (base de datos, Auth, API y frontend) y lo comprueba
+  (informativo: no es un check obligatorio de la protección). Corre en cada Pull Request y en cada push a `main`, y `main` está protegido: exige 1 aprobación y los dos checks.
 - **Entrega continua.** Al etiquetar una versión (`v0.1.0`), el workflow vuelve a correr CI, publica la imagen en GHCR
   y crea el Release con el zip de la app. El despliegue solo es automático si existe el secreto `DEPLOY_HOOK_URL`; sin
   él (como en `v0.1.0`) el job avisa de que se hace a mano. El entorno `produccion` tiene revisores obligatorios, pero

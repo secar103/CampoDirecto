@@ -11,7 +11,7 @@ administrador, así que el trabajo de CI/CD continuó aquí. Al 13 de diciembre 
 | CI en un PR | Verde (tipos, lint, 137 pruebas, build, imagen Docker y prueba de humo). La primera ejecución falló en la prueba de humo y destapó que `/productos` respondía 403 en nginx; se corrigió en `3e458c1`. |
 | CI en `main` tras un merge | Verde; los artefactos llevan el SHA real del commit de `main` (`45ac61e`). |
 | Falla demostrada | `demo/prueba-fallida` (PR borrador «NO FUSIONAR»): falla `solo se cancela lo recibido`, el job Docker se omite y solo se publica el reporte de pruebas. |
-| Stack completo de `compose` | Verde en CI con los arreglos del PR #4 (antes `api` no arrancaba): `api` rechaza sin clave, con clave devuelve datos del seed. |
+| Stack completo de `compose` | Verde con los arreglos del PR #4 (antes `api` no arrancaba). Desde el PR #6 lo comprueba el job «Stack completo (compose)» en cada PR y push a `main`: `api` rechaza sin clave y con clave devuelve datos del seed. No es un check obligatorio de la protección. |
 | CD con la etiqueta `v0.1.0` | Verde: CI, imagen en GHCR, [Release](https://github.com/secar103/CampoDirecto/releases/tag/v0.1.0) con `campodirecto-web-v0.1.0.zip` y despliegue (sin webhook: avisa que se hace a mano). |
 | Protección de `main` | Activa: 1 aprobación y los dos checks. Un PR sin revisión queda `BLOCKED`. |
 | Entorno `produccion` | Con revisores obligatorios. Se añadieron después de la ejecución de `v0.1.0`, así que la espera de aprobación aún no se ha ejercido. |
